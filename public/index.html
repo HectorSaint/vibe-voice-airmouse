@@ -1,230 +1,1168 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Vibe Coding Magic Button</title>
+<meta name="apple-mobile-web-app-title" content="远程语音">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<title>远程语音输入</title>
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: #0f172a;
+    color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
   body {
-    font-family: -apple-system, sans-serif;
-    background: #1a1a2e; color: #eee;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    height: 100vh; overflow: hidden;
-    -webkit-user-select: none; user-select: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: max(16px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
   }
-  #status { font-size: 13px; color: #666; margin-bottom: 24px; }
-  #status.ok { color: #4ade80; }
-  #status.err { color: #f87171; }
 
-  .buttons { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+  /* Top bar */
+  .topbar {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .targets {
+    display: flex;
+    flex: 1;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 3px;
+    gap: 4px;
+  }
+  .target-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 10px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.15s;
+  }
+  .target-btn.active {
+    background: #2563eb;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  }
+  .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #cbd5e1;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .icon-btn.on { border-color: #22c55e; background: #14532d; color: #dcfce7; }
 
+  /* Status area */
+  .status-wrap {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  #status {
+    font-size: 13px;
+    font-weight: 500;
+    color: #94a3b8;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #64748b;
+  }
+  #status.ok .dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  #status.ok { color: #86efac; }
+  #status.rec .dot { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+  #status.rec { color: #fca5a5; }
+  #status.err .dot { background: #f87171; }
+  #status.err { color: #fca5a5; }
+  #status.warn .dot { background: #f59e0b; }
+  #status.warn { color: #fcd34d; }
+
+  #banner {
+    display: none;
+    width: 100%;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fde68a;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    text-align: center;
+  }
+  #banner.show { display: block; }
+
+  /* Mode switcher */
+  .mode-switch {
+    display: inline-flex;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 999px;
+    padding: 3px;
+    gap: 4px;
+  }
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-btn.active {
+    background: #334155;
+    color: #f8fafc;
+  }
+
+  /* Center button */
+  .center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
   #talk-btn {
-    width: 180px; height: 180px; border-radius: 50%;
-    border: 3px solid #333;
-    background: radial-gradient(circle at 30% 30%, #2d2d5e, #16213e);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 18px; color: #666; cursor: pointer;
-    transition: all 0.15s; touch-action: manipulation;
+    width: 204px;
+    height: 204px;
+    border-radius: 50%;
+    border: 3px solid #334155;
+    background: radial-gradient(circle at 30% 30%, #1e3a8a, #1e293b);
+    color: #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    touch-action: none;
+    transition: transform 0.12s, box-shadow 0.15s, border-color 0.15s, background 0.15s;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   }
+  #talk-btn .mic-icon { font-size: 40px; line-height: 1; }
+  #talk-btn .label { font-size: 17px; font-weight: 700; letter-spacing: 0.5px; }
+  #talk-btn .sub { font-size: 12px; color: #93c5fd; }
   #talk-btn.active {
-    background: radial-gradient(circle at 30% 30%, #dc2626, #991b1b);
-    border-color: #ef4444; color: #fff;
-    transform: scale(0.96);
-    box-shadow: 0 0 30px rgba(239,68,68,0.35);
-  }
-  #talk-btn.off { opacity: 0.25; pointer-events: none; }
-
-  .bottom-btns { display: flex; gap: 16px; }
-
-  #enter-btn, #esc-btn {
-    width: 120px; height: 48px; border-radius: 12px;
-    border: 2px solid #333;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 15px; color: #666; cursor: pointer;
-    transition: all 0.12s; touch-action: manipulation;
-    letter-spacing: 1px;
-  }
-  #enter-btn {
-    background: linear-gradient(135deg, #1e3a5f, #16213e);
-  }
-  #enter-btn:active {
-    background: linear-gradient(135deg, #2563eb, #1d4ed8);
-    border-color: #3b82f6; color: #fff;
+    background: radial-gradient(circle at 30% 30%, #dc2626, #7f1d1d);
+    border-color: #f87171;
+    color: #fff;
     transform: scale(0.95);
-    box-shadow: 0 0 20px rgba(59,130,246,0.3);
+    box-shadow: 0 0 42px rgba(239, 68, 68, 0.45);
   }
-  #enter-btn.off { opacity: 0.25; pointer-events: none; }
+  #talk-btn.active .sub { color: #fecaca; }
+  #talk-btn.off { opacity: 0.35; }
 
-  #esc-btn {
-    background: linear-gradient(135deg, #3a1e1e, #2e1616);
+  .meter-wrap {
+    width: 180px;
+    height: 6px;
+    border-radius: 999px;
+    background: #1e293b;
+    overflow: hidden;
   }
-  #esc-btn:active {
-    background: linear-gradient(135deg, #dc2626, #b91c1c);
-    border-color: #ef4444; color: #fff;
-    transform: scale(0.95);
-    box-shadow: 0 0 20px rgba(239,68,68,0.3);
+  #meter-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #22c55e, #eab308, #ef4444);
+    transition: width 0.06s linear;
   }
-  #esc-btn.off { opacity: 0.25; pointer-events: none; }
 
-  #hint { margin-top: 20px; font-size: 11px; color: #444; text-align: center; }
-
-  #mic-toggle {
-    position: fixed; top: 16px; right: 16px;
-    width: 40px; height: 40px; border-radius: 50%;
-    border: 2px solid #333; background: #1a1a2e;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 18px; cursor: pointer;
-    transition: all 0.2s;
+  /* Bottom action buttons */
+  .bottom {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
   }
-  #mic-toggle.on { border-color: #4ade80; background: #1a3a2e; }
+  .edit-dock {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+    background: rgba(19, 26, 43, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 6px;
+  }
+  .edit-btn {
+    flex: 1;
+    height: 52px;
+    border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #151d2e;
+    color: #f1f5f9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    touch-action: none;
+    transition: transform 0.08s, background 0.12s, opacity 0.15s;
+  }
+  .edit-btn.primary-del {
+    flex: 1.38;
+    background: #1e2b45;
+    border-color: rgba(59, 130, 246, 0.38);
+  }
+  .edit-btn .main { font-size: 13px; font-weight: 700; }
+  .edit-btn .sub { font-size: 10px; color: #94a3b8; }
+  .edit-btn.primary-del .sub { color: #bfdbfe; }
+  .edit-btn.pressed { transform: scale(0.95); background: #28354d; }
+  .edit-btn.off { opacity: 0.35; pointer-events: none; }
+  .action-row {
+    width: 100%;
+    display: flex;
+    gap: 12px;
+  }
+  .action-btn {
+    flex: 1;
+    height: 54px;
+    border-radius: 14px;
+    border: 1.5px solid #334155;
+    font-size: 15px;
+    font-weight: 600;
+    color: #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.1s, opacity 0.15s;
+  }
+  .action-btn:active { transform: scale(0.96); }
+  .action-btn.off { opacity: 0.35; pointer-events: none; }
+  #esc-btn { background: linear-gradient(135deg, #451a1a, #2c1313); border-color: #7f1d1d; color: #fecaca; }
+  #enter-btn { background: linear-gradient(135deg, #1d4ed8, #1e3a8a); border-color: #3b82f6; color: #eff6ff; }
+  #hint { font-size: 11px; color: #64748b; text-align: center; }
+
+  /* Token modal */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    width: 100%;
+    max-width: 360px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .modal h3 { font-size: 16px; color: #f8fafc; }
+  .modal p { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+  .modal input {
+    width: 100%;
+    background: #0f172a;
+    border: 1px solid #475569;
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: #f8fafc;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .modal button {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-secondary { background: #334155; color: #e2e8f0; }
+  .btn-primary { background: #2563eb; color: #fff; }
 </style>
 </head>
 <body>
-<div id="mic-toggle">🎙️</div>
-<div id="status">Loading...</div>
-<div class="buttons">
-  <div id="talk-btn" class="off">Tap to Talk</div>
-  <div class="bottom-btns">
-    <div id="esc-btn" class="off">✕ ESC</div>
-    <div id="enter-btn" class="off">⏎ Submit</div>
+  <div class="topbar">
+    <div class="targets" id="targets"></div>
+    <button class="icon-btn" id="mic-toggle" title="麦克风开关">🎙️</button>
+    <button class="icon-btn" id="settings-btn" title="配对密钥">🔑</button>
   </div>
-</div>
-<div id="hint">Tap 🎙️ to enable microphone</div>
+
+  <div class="status-wrap">
+    <div id="status"><span class="dot"></span><span id="status-text">连接中...</span></div>
+    <div id="banner"></div>
+    <div class="mode-switch">
+      <button class="mode-btn active" id="mode-hold">按住说话</button>
+      <button class="mode-btn" id="mode-tap">点击开关</button>
+    </div>
+  </div>
+
+  <div class="center">
+    <div id="talk-btn" class="off">
+      <div class="mic-icon">🎤</div>
+      <div class="label" id="talk-label">按住说话</div>
+      <div class="sub" id="talk-sub">先点击启用麦克风</div>
+    </div>
+    <div class="meter-wrap"><div id="meter-bar"></div></div>
+  </div>
+
+  <div class="bottom">
+    <div class="edit-dock" id="edit-dock">
+      <button class="edit-btn off" id="undo-btn"><span class="main">↶ 撤销</span><span class="sub">⌘Z</span></button>
+      <button class="edit-btn off" id="delline-btn"><span class="main">删行</span><span class="sub" style="color:#fca5a5;">长按全清</span></button>
+      <button class="edit-btn off" id="delword-btn"><span class="main">删词</span><span class="sub">可长按</span></button>
+      <button class="edit-btn primary-del off" id="bs-btn"><span class="main">⌫ 退格</span><span class="sub">长按连删</span></button>
+    </div>
+    <div class="action-row">
+      <button class="action-btn off" id="esc-btn">✕ 取消输入</button>
+      <button class="action-btn off" id="enter-btn">⏎ 确认发送</button>
+    </div>
+    <div id="hint">默认仅输入文字，不自动发送回车 · 支持添加到主屏幕</div>
+  </div>
+
+  <div class="modal-bg" id="token-modal">
+    <div class="modal">
+      <h3>配对访问密钥</h3>
+      <p>iOS「添加到主屏幕」的独立 Web App 与 Safari 存储相互隔离，首次打开主屏幕图标时粘贴保存一次即可永久记住。</p>
+      <input type="text" id="token-input" placeholder="粘贴 64 位访问密钥" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <div class="modal-actions">
+        <button class="btn-secondary" id="token-copy" style="margin-right:auto;display:none;">复制当前密钥</button>
+        <button class="btn-secondary" id="token-cancel">取消</button>
+        <button class="btn-primary" id="token-save">保存并连接</button>
+      </div>
+    </div>
+  </div>
+
 <script>
 const $ = id => document.getElementById(id);
-let mic = null, recording = false, connected = false;
-let audioCtx = null, sourceNode = null, processorNode = null;
-let sendQueue = Promise.resolve();
+const STORAGE_TOKEN_KEY = 'vibe_voice_token_v1';
+const STORAGE_TARGET_KEY = 'vibe_voice_target_v1';
+const STORAGE_MODE_KEY = 'vibe_voice_mode_v1';
+const TARGET_SAMPLE_RATE = 16000;
+
+// Parse #token=... from URL hash once, persist, and strip from address bar
+(function ingestHashToken() {
+  const hash = window.location.hash || '';
+  const m = hash.match(/token=([A-Za-z0-9_-]{32,})/);
+  if (m) {
+    localStorage.setItem(STORAGE_TOKEN_KEY, m[1]);
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+})();
+
+let authToken = localStorage.getItem(STORAGE_TOKEN_KEY) || '';
+let targets = [{ id: 'self', name: '当前 Mac', url: window.location.origin }];
+let currentTargetUrl = localStorage.getItem(STORAGE_TARGET_KEY) || window.location.origin;
+let mode = localStorage.getItem(STORAGE_MODE_KEY) || 'hold'; // 'hold' | 'tap'
+
+let connected = false;
+let accessibilityTrusted = true;
 let micActive = false;
+let recording = false;
+let activeSessionId = null;
+let recStartTime = 0;
+let recTimer = null;
+let heartbeatTimer = null;
+let statusPollTimer = null;
+let lastRttMs = null;
+
+let micStream = null;
+let audioCtx = null;
+let sourceNode = null;
+let processorNode = null;
+let zeroGain = null;
+let activePointerId = null;
+
+// Primary audio transport: persistent WebSocket (zero per-chunk RTT stalls on cellular/DERP)
+let audioWs = null;
+let audioWsUrl = '';
+let audioWsReady = false;
+let wsReconnectTimer = null;
+
+// Fallback audio transport: lossless coalescing HTTP POST queue (never drops syllables on high RTT)
+let pendingHttpChunks = [];
+let pendingHttpBytes = 0;
+let httpFlushRunning = false;
+let httpFlushPromise = null;
+const MAX_PENDING_HTTP_BYTES = 256 * 1024; // ~8 seconds at 16kHz mono
+
+function toWsUrl(httpUrl) {
+  return httpUrl.replace(/^http/, 'ws') + '/ws/audio';
+}
+
+function closeAudioWs() {
+  clearTimeout(wsReconnectTimer);
+  wsReconnectTimer = null;
+  audioWsReady = false;
+  audioWsUrl = '';
+  if (audioWs) {
+    const ws = audioWs;
+    audioWs = null;
+    ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+    try { ws.close(); } catch {}
+  }
+}
+
+function ensureAudioWs() {
+  if (!authToken || !connected) return;
+  const targetWsUrl = toWsUrl(currentTargetUrl);
+  if (audioWs && audioWsUrl === targetWsUrl &&
+      (audioWs.readyState === WebSocket.OPEN || audioWs.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  closeAudioWs();
+  audioWsUrl = targetWsUrl;
+  try {
+    const ws = new WebSocket(targetWsUrl);
+    ws.binaryType = 'arraybuffer';
+    audioWs = ws;
+    ws.onopen = () => {
+      if (audioWs !== ws) return;
+      ws.send(JSON.stringify({
+        type: 'auth',
+        token: authToken,
+        sessionId: activeSessionId || '',
+        sampleRate: TARGET_SAMPLE_RATE,
+      }));
+    };
+    ws.onmessage = (ev) => {
+      if (audioWs !== ws) return;
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'ready') {
+          audioWsReady = true;
+        }
+      } catch {}
+    };
+    ws.onerror = () => {
+      if (audioWs !== ws) return;
+      audioWsReady = false;
+    };
+    ws.onclose = () => {
+      if (audioWs !== ws) return;
+      audioWs = null;
+      audioWsReady = false;
+      if (connected && authToken) {
+        clearTimeout(wsReconnectTimer);
+        wsReconnectTimer = setTimeout(ensureAudioWs, 2500);
+      }
+    };
+  } catch {
+    audioWs = null;
+    audioWsReady = false;
+  }
+}
+
+function authHeaders(extra = {}) {
+  return Object.assign({ 'Authorization': `Bearer ${authToken}` }, extra);
+}
+
+async function apiFetch(urlPath, opts = {}, baseUrl = currentTargetUrl) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), opts.timeoutMs || 5000);
+  try {
+    const res = await fetch(`${baseUrl}${urlPath}`, {
+      method: opts.method || 'GET',
+      headers: authHeaders(opts.headers || {}),
+      body: opts.body,
+      keepalive: Boolean(opts.keepalive),
+      signal: controller.signal,
+    });
+    return res;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function setStatus(cls, text) {
+  $('status').className = cls;
+  $('status-text').textContent = text;
+}
+
+function showBanner(msg) {
+  if (msg) {
+    $('banner').textContent = msg;
+    $('banner').classList.add('show');
+  } else {
+    $('banner').textContent = '';
+    $('banner').classList.remove('show');
+  }
+}
+
+function renderTargets() {
+  const wrap = $('targets');
+  wrap.innerHTML = '';
+  for (const t of targets) {
+    const btn = document.createElement('button');
+    btn.className = 'target-btn' + (t.url === currentTargetUrl ? ' active' : '');
+    btn.textContent = t.name;
+    btn.onclick = () => switchTarget(t.url);
+    wrap.appendChild(btn);
+  }
+}
+
+function updateModeUI() {
+  $('mode-hold').classList.toggle('active', mode === 'hold');
+  $('mode-tap').classList.toggle('active', mode === 'tap');
+  if (!recording) {
+    $('talk-label').textContent = mode === 'hold' ? '按住说话' : '点击开始';
+    $('talk-sub').textContent = micActive
+      ? (mode === 'hold' ? '松开自动结束识别' : '再次点击结束识别')
+      : '点击按钮自动请求麦克风';
+  }
+}
+
+function updateControls() {
+  const canTalk = connected && accessibilityTrusted;
+  const canEdit = canTalk && !recording;
+  $('talk-btn').classList.toggle('off', !canTalk);
+  $('esc-btn').classList.toggle('off', !connected);
+  $('enter-btn').classList.toggle('off', !canEdit);
+  for (const id of ['undo-btn', 'delline-btn', 'delword-btn', 'bs-btn']) {
+    const el = $(id);
+    if (el) el.classList.toggle('off', !canEdit);
+  }
+}
+
+async function switchTarget(newUrl) {
+  if (newUrl === currentTargetUrl) return;
+  if (recording) {
+    await cancelRecording('switch_target');
+  }
+  closeAudioWs();
+  currentTargetUrl = newUrl;
+  localStorage.setItem(STORAGE_TARGET_KEY, newUrl);
+  connected = false;
+  lastRttMs = null;
+  renderTargets();
+  setStatus('', '切换设备连接中...');
+  updateControls();
+  await checkServer();
+}
 
 async function checkServer() {
+  clearTimeout(statusPollTimer);
+  if (!authToken) {
+    connected = false;
+    closeAudioWs();
+    setStatus('warn', '未配对访问密钥');
+    showBanner('请点击右上角 🔑 粘贴访问密钥，或从 Mac 复制配对链接打开。');
+    updateControls();
+    return;
+  }
+
   try {
-    const r = await fetch('/ping');
-    if (r.ok) {
-      connected = true;
-      $('status').textContent = 'Connected ✓';
-      $('status').className = 'ok';
-      $('enter-btn').classList.remove('off');
-      $('esc-btn').classList.remove('off');
-      if (micActive) $('talk-btn').classList.remove('off');
+    const t0 = performance.now();
+    const r = await apiFetch('/api/status', { timeoutMs: 4500 });
+    lastRttMs = Math.round(performance.now() - t0);
+    if (r.status === 401) {
+      connected = false;
+      closeAudioWs();
+      setStatus('err', '密钥无效 (401)');
+      showBanner('访问密钥不匹配，请点击右上角 🔑 重新输入。');
+      updateControls();
       return;
     }
-  } catch {}
+    if (r.status === 403) {
+      connected = false;
+      closeAudioWs();
+      setStatus('err', '设备未授权 (403)');
+      showBanner('当前 Tailscale IP 不在允许列表中。');
+      updateControls();
+      return;
+    }
+    if (r.ok) {
+      const data = await r.json();
+      connected = true;
+      accessibilityTrusted = data.accessibilityTrusted !== false;
+      ensureAudioWs();
+      if (Array.isArray(data.targets) && data.targets.length > 0) {
+        targets = data.targets;
+        if (!targets.some(t => t.url === currentTargetUrl)) {
+          currentTargetUrl = targets[0].url;
+        }
+        renderTargets();
+      }
+      const modeTag = audioWsReady ? 'WS流式' : 'HTTP合并';
+      const rttTag = lastRttMs !== null ? ` · ${lastRttMs}ms` : '';
+      if (!accessibilityTrusted) {
+        setStatus('warn', `${data.deviceName} · 需辅助功能权限`);
+        showBanner(`请在 ${data.deviceName} 的「系统设置 → 隐私与安全性 → 辅助功能」勾选 VibeVoiceBridge，然后重启服务。`);
+      } else if (recording) {
+        setStatus('rec', `${data.deviceName} · 录音中 (${modeTag})`);
+        showBanner('');
+      } else {
+        setStatus('ok', `已连接 ${data.deviceName} · ${modeTag}${rttTag}`);
+        showBanner('');
+      }
+      updateControls();
+      updateModeUI();
+      statusPollTimer = setTimeout(checkServer, recording ? 10000 : 5000);
+      return;
+    }
+  } catch (e) {
+    // network offline / sleeping Mac
+  }
+
   connected = false;
-  $('status').textContent = 'Connection failed';
-  $('status').className = 'err';
-  setTimeout(checkServer, 3000);
+  closeAudioWs();
+  if (recording) {
+    // Local cleanup if Mac became unreachable mid-recording
+    stopLocalRecordingState();
+  }
+  setStatus('err', '连接断开，自动重连中...');
+  updateControls();
+  statusPollTimer = setTimeout(checkServer, 3000);
+}
+
+// Anti-aliased box-averaging downsample (or linear resample) Float32 -> TARGET_SAMPLE_RATE (16000 Hz)
+function resamplePCM(input, srcRate) {
+  if (srcRate === TARGET_SAMPLE_RATE) return input;
+  const ratio = srcRate / TARGET_SAMPLE_RATE;
+  const outLen = Math.max(1, Math.round(input.length / ratio));
+  const out = new Float32Array(outLen);
+  if (ratio > 1) {
+    for (let i = 0; i < outLen; i++) {
+      const start = Math.floor(i * ratio);
+      const end = Math.min(input.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+      let acc = 0;
+      for (let j = start; j < end; j++) acc += input[j];
+      out[i] = acc / (end - start);
+    }
+  } else {
+    for (let i = 0; i < outLen; i++) {
+      const pos = i * ratio;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      const s0 = input[idx] || 0;
+      const s1 = input[Math.min(idx + 1, input.length - 1)] || 0;
+      out[i] = s0 + (s1 - s0) * frac;
+    }
+  }
+  return out;
+}
+
+function flushHttpAudioLoop(sid, targetAtSend) {
+  if (httpFlushRunning) return httpFlushPromise;
+  httpFlushRunning = true;
+  httpFlushPromise = (async () => {
+    try {
+      while (pendingHttpChunks.length > 0) {
+        if (sid !== activeSessionId) {
+          pendingHttpChunks = [];
+          pendingHttpBytes = 0;
+          break;
+        }
+        const batch = pendingHttpChunks;
+        const total = pendingHttpBytes;
+        pendingHttpChunks = [];
+        pendingHttpBytes = 0;
+
+        const merged = new Uint8Array(total);
+        let off = 0;
+        for (const c of batch) {
+          merged.set(c, off);
+          off += c.byteLength;
+        }
+        await apiFetch('/audio', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'X-Session-Id': sid || '',
+            'X-Sample-Rate': String(TARGET_SAMPLE_RATE),
+          },
+          body: merged.buffer,
+          timeoutMs: 6000,
+        }, targetAtSend).catch(() => {});
+      }
+    } finally {
+      httpFlushRunning = false;
+    }
+  })();
+  return httpFlushPromise;
+}
+
+function sendPCM(float32Chunk, srcRate) {
+  // Compute RMS for level meter
+  let sum = 0;
+  for (let i = 0; i < float32Chunk.length; i++) sum += float32Chunk[i] * float32Chunk[i];
+  const rms = Math.sqrt(sum / float32Chunk.length);
+  $('meter-bar').style.width = `${Math.min(100, Math.round(rms * 380))}%`;
+
+  const resampled = resamplePCM(float32Chunk, srcRate);
+  const int16 = new Int16Array(resampled.length);
+  for (let i = 0; i < resampled.length; i++) {
+    const s = Math.max(-1, Math.min(1, resampled[i]));
+    int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+
+  // Primary: continuous WebSocket stream (zero per-chunk RTT stalls even over 400ms+ DERP)
+  if (audioWs && audioWsReady && audioWs.readyState === WebSocket.OPEN && audioWs.bufferedAmount < 512 * 1024) {
+    try {
+      audioWs.send(int16.buffer);
+      return;
+    } catch {}
+  }
+
+  // Fallback: lossless coalesced HTTP POST
+  const u8 = new Uint8Array(int16.buffer);
+  if (pendingHttpBytes + u8.byteLength > MAX_PENDING_HTTP_BYTES) {
+    while (pendingHttpChunks.length > 0 && pendingHttpBytes + u8.byteLength > MAX_PENDING_HTTP_BYTES) {
+      pendingHttpBytes -= pendingHttpChunks.shift().byteLength;
+    }
+  }
+  pendingHttpChunks.push(u8);
+  pendingHttpBytes += u8.byteLength;
+  flushHttpAudioLoop(activeSessionId, currentTargetUrl);
 }
 
 async function activateMic() {
+  if (micActive && audioCtx) {
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    return true;
+  }
   try {
-    mic = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
-    sourceNode = audioCtx.createMediaStreamSource(mic);
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      video: false,
+    });
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+    sourceNode = audioCtx.createMediaStreamSource(micStream);
     processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+    zeroGain = audioCtx.createGain();
+    zeroGain.gain.value = 0;
+
     processorNode.onaudioprocess = (e) => {
       if (!recording) return;
-      sendPCM(new Float32Array(e.inputBuffer.getChannelData(0)));
+      const copy = new Float32Array(e.inputBuffer.getChannelData(0));
+      sendPCM(copy, audioCtx.sampleRate);
     };
+
     sourceNode.connect(processorNode);
-    processorNode.connect(audioCtx.destination);
+    processorNode.connect(zeroGain);
+    zeroGain.connect(audioCtx.destination);
+
     micActive = true;
     $('mic-toggle').classList.add('on');
-    $('hint').textContent = 'Microphone active';
-    if (connected) $('talk-btn').classList.remove('off');
-  } catch(e) {
-    $('hint').textContent = 'Microphone permission denied';
+    updateModeUI();
+    return true;
+  } catch (e) {
+    showBanner('无法访问麦克风，请允许浏览器麦克风权限（需使用 Tailscale HTTPS 地址访问）。');
+    return false;
   }
 }
 
 function deactivateMic() {
-  if (recording) {
-    recording = false;
-    $('talk-btn').classList.remove('active');
-    $('talk-btn').textContent = 'Tap to Talk';
-    fetch('/key/stop', { method: 'POST' }).catch(() => {});
-  }
-  if (processorNode) { processorNode.disconnect(); processorNode = null; }
-  if (sourceNode) { sourceNode.disconnect(); sourceNode = null; }
-  if (audioCtx) { audioCtx.close(); audioCtx = null; }
-  if (mic) { mic.getTracks().forEach(t => t.stop()); mic = null; }
+  if (recording) cancelRecording('mic_off');
+  if (processorNode) { try { processorNode.disconnect(); } catch {} processorNode = null; }
+  if (zeroGain) { try { zeroGain.disconnect(); } catch {} zeroGain = null; }
+  if (sourceNode) { try { sourceNode.disconnect(); } catch {} sourceNode = null; }
+  if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
   micActive = false;
   $('mic-toggle').classList.remove('on');
-  $('talk-btn').classList.add('off');
-  $('hint').textContent = 'Tap 🎙️ to enable microphone';
+  $('meter-bar').style.width = '0%';
+  updateModeUI();
 }
 
-$('mic-toggle').addEventListener('click', async () => {
+function stopLocalRecordingState() {
+  recording = false;
+  clearInterval(recTimer);
+  clearInterval(heartbeatTimer);
+  $('talk-btn').classList.remove('active');
+  $('meter-bar').style.width = '0%';
+  updateModeUI();
+  updateControls();
+}
+
+function formatDuration(ms) {
+  const s = Math.floor(ms / 1000);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+async function startRecording() {
+  if (!connected || !accessibilityTrusted || recording) return;
+  const micOk = await activateMic();
+  if (!micOk) return;
+
+  ensureAudioWs();
+  activeSessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const sid = activeSessionId;
+  pendingHttpChunks = [];
+  pendingHttpBytes = 0;
+
+  if (audioWs && audioWsReady && audioWs.readyState === WebSocket.OPEN) {
+    try {
+      audioWs.send(JSON.stringify({ type: 'session', sessionId: sid, sampleRate: TARGET_SAMPLE_RATE }));
+    } catch {}
+  }
+
+  const r = await apiFetch('/key/start', {
+    method: 'POST',
+    headers: {
+      'X-Session-Id': sid,
+      'X-Sample-Rate': String(TARGET_SAMPLE_RATE),
+    },
+    timeoutMs: 6000,
+  }).catch(() => null);
+
+  if (!r || !r.ok) {
+    let msg = '启动录音失败，请检查 Mac 服务状态。';
+    try {
+      const errData = await r.json();
+      if (errData && errData.message) msg = errData.message;
+    } catch {}
+    showBanner(msg);
+    checkServer();
+    return;
+  }
+
+  recording = true;
+  recStartTime = Date.now();
+  $('talk-btn').classList.add('active');
+  $('talk-label').textContent = '正在聆听...';
+  $('talk-sub').textContent = mode === 'hold' ? '松开结束识别 · 00:00' : '点击结束识别 · 00:00';
+  setStatus('rec', `录音中 · ${audioWsReady ? 'WS流式' : 'HTTP合并'} 16kHz`);
+  updateControls();
+
+  recTimer = setInterval(() => {
+    const dur = formatDuration(Date.now() - recStartTime);
+    $('talk-sub').textContent = (mode === 'hold' ? '松开结束识别 · ' : '点击结束识别 · ') + dur;
+  }, 300);
+
+  heartbeatTimer = setInterval(() => {
+    if (!recording) return;
+    if (audioWs && audioWsReady && audioWs.readyState === WebSocket.OPEN) {
+      try { audioWs.send(JSON.stringify({ type: 'ping', ts: Date.now() })); return; } catch {}
+    }
+    apiFetch('/session/heartbeat', {
+      method: 'POST',
+      headers: { 'X-Session-Id': sid },
+      timeoutMs: 3500,
+    }).catch(() => {});
+  }, 2500);
+}
+
+async function stopRecording() {
+  if (!recording) return;
+  const sid = activeSessionId;
+  const targetAtStop = currentTargetUrl;
+  stopLocalRecordingState();
+  setStatus('ok', '识别上屏中...');
+
+  try {
+    // Wait for WebSocket send buffer or coalesced HTTP audio to drain before stopping ASR
+    if (audioWs && audioWs.readyState === WebSocket.OPEN) {
+      const drainDeadline = Date.now() + 1200;
+      while (audioWs && audioWs.bufferedAmount > 0 && Date.now() < drainDeadline) {
+        await new Promise(r => setTimeout(r, 40));
+      }
+      await new Promise(r => setTimeout(r, 120));
+    }
+    if (httpFlushPromise) {
+      await Promise.race([httpFlushPromise, new Promise(r => setTimeout(r, 1500))]);
+    }
+    await apiFetch('/key/stop', {
+      method: 'POST',
+      headers: { 'X-Session-Id': sid || '' },
+      timeoutMs: 6000,
+    }, targetAtStop);
+  } catch {}
+  checkServer();
+}
+
+async function cancelRecording(reason = 'user') {
+  const wasRec = recording;
+  const sid = activeSessionId;
+  const targetAtCancel = currentTargetUrl;
+  stopLocalRecordingState();
+  try {
+    await apiFetch(`/key/cancel${reason !== 'user' ? '?onlyIfRecording=1' : ''}`, {
+      method: 'POST',
+      headers: { 'X-Session-Id': sid || '' },
+      keepalive: reason !== 'user',
+      timeoutMs: 4000,
+    }, targetAtCancel);
+  } catch {}
+  if (wasRec || reason === 'user') checkServer();
+}
+
+// Button bindings
+$('mic-toggle').addEventListener('click', () => {
   if (micActive) deactivateMic();
-  else await activateMic();
+  else activateMic();
 });
 
-function sendPCM(float32Array) {
-  const int16 = new Int16Array(float32Array.length);
-  for (let i = 0; i < float32Array.length; i++) {
-    const s = Math.max(-1, Math.min(1, float32Array[i]));
-    int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+$('mode-hold').addEventListener('click', () => {
+  if (recording) return;
+  mode = 'hold';
+  localStorage.setItem(STORAGE_MODE_KEY, mode);
+  updateModeUI();
+});
+
+$('mode-tap').addEventListener('click', () => {
+  if (recording) return;
+  mode = 'tap';
+  localStorage.setItem(STORAGE_MODE_KEY, mode);
+  updateModeUI();
+});
+
+const talkBtn = $('talk-btn');
+talkBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+talkBtn.addEventListener('pointerdown', async (e) => {
+  e.preventDefault();
+  if (!connected || !accessibilityTrusted) return;
+  if (mode === 'hold') {
+    activePointerId = e.pointerId;
+    try { talkBtn.setPointerCapture(e.pointerId); } catch {}
+    await startRecording();
+  } else {
+    if (!recording) await startRecording();
+    else await stopRecording();
   }
-  const blob = new Blob([int16.buffer], { type: 'application/octet-stream' });
-  sendQueue = sendQueue.then(() =>
-    fetch('/audio', { method: 'POST', body: blob }).catch(() => {})
-  );
+});
+
+talkBtn.addEventListener('pointerup', async (e) => {
+  if (mode !== 'hold') return;
+  if (activePointerId !== null && e.pointerId !== activePointerId) return;
+  activePointerId = null;
+  if (recording) await stopRecording();
+});
+
+talkBtn.addEventListener('pointercancel', async () => {
+  if (mode !== 'hold') return;
+  activePointerId = null;
+  if (recording) await stopRecording();
+});
+
+let hintResetTimer = null;
+function flashHint(msg) {
+  $('hint').textContent = msg;
+  clearTimeout(hintResetTimer);
+  hintResetTimer = setTimeout(() => {
+    $('hint').textContent = '默认仅输入文字，不自动发送回车 · 支持添加到主屏幕';
+  }, 1400);
 }
 
-// Talk button
-$('talk-btn').addEventListener('click', async () => {
-  if (!connected || !micActive) return;
-  if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
-
-  if (!recording) {
-    recording = true;
-    $('talk-btn').classList.add('active');
-    $('talk-btn').textContent = '🎤 Listening...';
-    $('hint').textContent = 'Tap again to stop';
-    await fetch('/key/start', { method: 'POST' });
-  } else {
-    recording = false;
-    $('talk-btn').classList.remove('active');
-    $('talk-btn').textContent = 'Tap to Talk';
-    $('hint').textContent = 'Tap to start voice input';
-    await sendQueue;
-    await fetch('/key/stop', { method: 'POST' });
+async function sendKeyAction(action, count = 1) {
+  if (!connected || !accessibilityTrusted || recording) return;
+  if (audioWs && audioWsReady && audioWs.readyState === WebSocket.OPEN && audioWs.bufferedAmount < 65536) {
+    try {
+      audioWs.send(JSON.stringify({ type: 'key', action, count }));
+      return;
+    } catch {}
   }
+  try {
+    await apiFetch('/key/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, count }),
+      timeoutMs: 3500,
+    });
+  } catch {}
+}
+
+function bindHoldableKey(el, { onTap, onRepeat, initialDelay = 280, getInterval = () => 65, onLongOnce = null }) {
+  let pid = null;
+  let timer = null;
+  let step = 0;
+  let longFired = false;
+
+  const clearHold = () => {
+    clearTimeout(timer);
+    timer = null;
+    el.classList.remove('pressed');
+  };
+
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (el.classList.contains('off')) return;
+    pid = e.pointerId;
+    try { el.setPointerCapture(pid); } catch {}
+    el.classList.add('pressed');
+    step = 0;
+    longFired = false;
+
+    if (onRepeat) {
+      onTap();
+      longFired = true;
+      const tick = () => {
+        step += 1;
+        onRepeat(step);
+        timer = setTimeout(tick, getInterval(step));
+      };
+      timer = setTimeout(tick, initialDelay);
+    } else if (onLongOnce) {
+      timer = setTimeout(() => {
+        longFired = true;
+        onLongOnce();
+      }, 430);
+    }
+  });
+
+  const finish = e => {
+    if (pid === null || (e && e.pointerId !== pid)) return;
+    pid = null;
+    const shouldTap = !longFired && e && e.type === 'pointerup';
+    clearHold();
+    if (shouldTap) onTap();
+  };
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', finish);
+}
+
+bindHoldableKey($('undo-btn'), {
+  onTap: () => { sendKeyAction('undo', 1); flashHint('⌘Z 已撤销'); }
 });
 
-// Enter/Submit button
-$('enter-btn').addEventListener('click', async () => {
-  if (!connected) return;
-  $('enter-btn').style.background = 'linear-gradient(135deg, #2563eb, #1d4ed8)';
-  $('enter-btn').style.color = '#fff';
-  await fetch('/key/enter', { method: 'POST' });
-  setTimeout(() => {
-    $('enter-btn').style.background = '';
-    $('enter-btn').style.color = '';
-  }, 200);
+bindHoldableKey($('delline-btn'), {
+  onTap: () => { sendKeyAction('delete_line', 1); flashHint('⌘⌫ 已删当前行'); },
+  onLongOnce: () => { sendKeyAction('clear_all', 1); flashHint('⌘A⌫ 已清空输入框'); }
 });
 
-// Escape button — always resets recording state
+bindHoldableKey($('delword-btn'), {
+  onTap: () => { sendKeyAction('delete_word', 1); flashHint('⌥⌫ 已删词'); },
+  onRepeat: (step) => { sendKeyAction('delete_word', 1); flashHint(`⌥⌫ 删词 ×${step + 1}`); },
+  initialDelay: 310,
+  getInterval: () => 145,
+});
+
+bindHoldableKey($('bs-btn'), {
+  onTap: () => { sendKeyAction('backspace', 1); flashHint('⌫ 退格'); },
+  onRepeat: (step) => {
+    const batch = step >= 22 ? 3 : (step >= 10 || (lastRttMs && lastRttMs > 220) ? 2 : 1);
+    sendKeyAction('backspace', batch);
+    flashHint(`⌫ 连删 ×${step + 1}`);
+  },
+  initialDelay: 280,
+  getInterval: (step) => step < 10 ? 65 : (step < 22 ? 48 : 40),
+});
+
 $('esc-btn').addEventListener('click', async () => {
   if (!connected) return;
-  recording = false;
-  $('talk-btn').classList.remove('active');
-  $('talk-btn').textContent = 'Tap to Talk';
-  $('hint').textContent = 'Tap to start voice input';
-  $('esc-btn').style.background = 'linear-gradient(135deg, #dc2626, #b91c1c)';
-  $('esc-btn').style.color = '#fff';
-  await fetch('/key/escape', { method: 'POST' });
-  setTimeout(() => {
-    $('esc-btn').style.background = '';
-    $('esc-btn').style.color = '';
-  }, 200);
+  await cancelRecording('user');
 });
 
-(async () => { await checkServer(); })();
+$('enter-btn').addEventListener('click', async () => {
+  if (!connected || recording) return;
+  await sendKeyAction('enter', 1);
+  flashHint('已发送确认回车 ⏎');
+});
+
+// Token modal
+$('settings-btn').addEventListener('click', () => {
+  $('token-input').value = authToken;
+  $('token-copy').style.display = authToken ? 'inline-block' : 'none';
+  $('token-modal').classList.add('show');
+});
+$('token-copy').addEventListener('click', async () => {
+  if (!authToken) return;
+  try {
+    await navigator.clipboard.writeText(authToken);
+    $('token-copy').textContent = '已复制 ✓';
+    setTimeout(() => { $('token-copy').textContent = '复制当前密钥'; }, 1500);
+  } catch {
+    $('token-input').select();
+  }
+});
+$('token-cancel').addEventListener('click', () => $('token-modal').classList.remove('show'));
+$('token-save').addEventListener('click', () => {
+  const val = $('token-input').value.trim();
+  if (val.length >= 32) {
+    authToken = val;
+    localStorage.setItem(STORAGE_TOKEN_KEY, authToken);
+    $('token-modal').classList.remove('show');
+    checkServer();
+  }
+});
+
+// Cleanup on browser close / backgrounding to guarantee zero stuck recording on Mac
+function emergencyStopOnHide() {
+  if (!recording || !authToken) return;
+  const target = currentTargetUrl;
+  const sid = activeSessionId || '';
+  stopLocalRecordingState();
+  try {
+    fetch(`${target}/key/cancel?onlyIfRecording=1`, {
+      method: 'POST',
+      keepalive: true,
+      headers: authHeaders({ 'X-Session-Id': sid }),
+    });
+  } catch {}
+}
+
+window.addEventListener('pagehide', emergencyStopOnHide);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') emergencyStopOnHide();
+  else checkServer();
+});
+
+renderTargets();
+updateModeUI();
+updateControls();
+checkServer();
 </script>
 </body>
 </html>

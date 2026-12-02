@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle outer sonic ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54m-29,0a29,29 0,1 1,58 0a29,29 0,1 1,-58 0"
+        android:strokeColor="#3360A5FA"
+        android:strokeWidth="1.8" />
+    <!-- Glowing capsule microphone body -->
+    <path android:pathData="M54,31L54,31A7.5,7.5 0,0 1,61.5 38.5L61.5,52.5A7.5,7.5 0,0 1,54 60L54,60A7.5,7.5 0,0 1,46.5 52.5L46.5,38.5A7.5,7.5 0,0 1,54 31z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="61.5"
+                android:endY="60"
+                android:startX="46.5"
+                android:startY="31"
+                android:type="linear">
+                <item android:color="#93C5FD" android:offset="0.0" />
+                <item android:color="#3B82F6" android:offset="0.55" />
+                <item android:color="#2563EB" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Acoustic cradle arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M39.5,51.5 A14.5,14.5 0 0,0 68.5,51.5"
+        android:strokeColor="#E2E8F0"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.4" />
+    <!-- Stand stem & base -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,66 L54,74 M46.5,74 L61.5,74"
+        android:strokeColor="#93C5FD"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.4" />
+</vector>

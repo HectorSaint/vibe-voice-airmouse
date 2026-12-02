@@ -1,229 +1,112 @@
-# 🪄 Vibe Coding Magic Button
+# 🎙️ Vibe Voice & Air-Mouse Bridge
 
-> 🎤 Turn your phone into a wireless microphone and hotkey trigger for your Mac — over Wi-Fi, with zero apps to install on the phone.
+> **Turn your phone into an eyes-free 0ms Wireless Voice Microphone, Physical Volume-Key Controller, Multi-Gesture Glass Touchpad, and 100Hz Gyro Air-Mouse for macOS — over Wi-Fi or Tailscale.**
+>
+> **把手机变成 Mac 的「零等待无线语音麦克风 + 物理音量键盲操器 + 暗黑玻璃触控板 + 100Hz 陀螺仪空中飞鼠」——纯软件免外接声卡、免 Root、支持跨网 Tailscale 低延迟流式直连。**
 
-<p align="center">
-  <img src="assets/screenshot-idle.png" width="250" alt="Idle state" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="assets/screenshot-listening.png" width="250" alt="Listening state" />
-</p>
+---
 
-## ✨ What It Does
+## ✨ Highlights / 核心特性
 
-Open a webpage on your phone, tap a button, and:
-1. **A hardware-level keypress** is sent to your Mac (via Karabiner VirtualHID)
-2. **Your phone's microphone audio** streams to your Mac and plays through a USB audio device
-3. **A Submit (Enter) key** can be sent with a separate button — useful for confirming voice input
-4. **An Escape key** can cancel/discard the current transcription mid-speech
+- **⚡ 0ms Pre-Roll Instant Voice Capture（零等待瞬录，首尾零吞字）**
+  - Native Android `AudioRecord` (`16kHz` 16-bit mono PCM + hardware DSP `NoiseSuppressor` / `AEC` / `AGC`) starts buffering at **`t = 0ms`** on button click, streaming over a persistent `TCP_NODELAY` WebSocket (`/ws/audio`).
+  - Server-side `preRollChunks` + exact CoreAudio playhead drain (`audioPlayheadEndTime`) ensure zero clipped syllables at both the start and end of speech — even across `300–500ms` Tailscale DERP relays.
+- **🎛️ Eyes-Free Dual Volume-Key Blind Operation（物理双音量键全闭环盲操）**
+  - Keep your eyes on your Mac monitor / IDE (`Cursor` / `Claude Code` / `Codex`):
+    - **Volume Down (`Vol-`)**: Single-click = **Start / Stop Recording** (no need to hold!); Double-click = **`⏎ Enter` (Submit)**.
+    - **Volume Up (`Vol+`)**: Single-click = **`⌫ Backspace`** (or `⌥⌫` Delete Word); Hold = **Accelerating Backspace Repeat** with linear haptic ticks; Double-click = **`⌘⌫` Delete Line**; Triple-click = **`⌘Z` Undo**; Click while recording = **`✕ Escape` Cancel Speech**.
+- **🖱️ Obsidian Glass Touchpad + Knurled Scroll Strip + 100Hz Gyro Air-Mouse（触控板 + 侧边刻度滚轮 + 离合器空中飞鼠）**
+  - **Glass Touchpad**: KDE Connect–inspired non-linear pointer acceleration (pixel-precise slow aim with sub-pixel residual carry, fast flick across 4K Retina multi-monitors), 1-tap Left Click, Double-tap-and-slide One-Thumb Drag, Stationary Hold / 2-finger Right Click, and a dedicated **Right-Edge Haptic Scroll Strip**.
+  - **100Hz Gyro Air-Mouse**: Thumb-touch clutch engages `TYPE_GYROSCOPE` laser pointing with tremor deadband filtering — release thumb to freeze cursor in place with zero drift (plus an optional Free-Lock toggle).
+  - **⚡ 32-Byte HMAC-UDP Fast Pointer Channel (`:2001`)**: Self-verifying `PING/PONG` WireGuard-inside-Tailnet UDP datagram channel (`HMAC-SHA256` + 24-packet sliding anti-replay bitmap + ~83Hz leading-edge coalescing + non-blocking `cgevent_key` pipe drain) eliminates TCP Nagle stalls and head-of-line blocking on cellular/DERP links, with seamless `TCP_NODELAY` WebSocket fallback and a click-through `NSPanel` visible cursor overlay for virtual displays (e.g. ToDesk / Screen Sharing).
+- **🔌 Pure Software Loopback & Non-Root macOS Injection（免硬件回环线、免 Root）**
+  - Works out-of-the-box with `BlackHole 2ch` (or `iFlyrecAudioDevice`) + `cgevent_key` (`CoreGraphics` user-space key & pointer injector) for macOS voice IMEs like **Tencent Chatterfly (`闪电说/ChatFly`)** or macOS Dictation.
+  - Retains optional `vhid_key` (Karabiner VirtualHID) for apps like Typeless that require kernel-level HID.
+- **🔒 Hardened Security & Tailscale Funnel DNS Bypass**
+  - Loopback-only server (`127.0.0.1:2000`) behind **Tailscale Serve TLS (`tailnet only`)**, 256-bit `crypto.timingSafeEqual` Bearer Token, strict IP & CORS allowlists, Android Hardware Keystore (`AES/GCM/NoPadding`), and built-in `TailnetSmartDns` (`100.100.100.100:53` MagicDNS resolver that avoids Tailscale Funnel public IP hijacking).
 
-This was built to remotely trigger [Typeless](https://typeless.so) (a voice-to-text app) from anywhere in the house — or even remotely via [Tailscale](https://tailscale.com). Typeless only accepts hardware HID keypresses and physical audio devices, so this project uses two tricks to satisfy those requirements.
+---
 
-## 🔧 How It Works
+## 🏗️ Architecture / 架构原理
 
+```text
+Android Native App (2.3 MB, Kotlin + Compose)          macOS Bridge (User LaunchAgent)
+┌────────────────────────────────────────────┐        ┌──────────────────────────────────────────┐
+│ • 16kHz DSP AudioRecord (0ms pre-roll)     │  WSS   │ Tailscale Serve (:8444 TLS, tailnet only)│
+│ • Dual Volume-Key Rocker State Machine     │ ─────► │   └─► Node.js Server (127.0.0.1:2000)    │
+│ • Non-linear Touchpad + Edge Scroll Wheel  │  UDP   │   ┌─► Tailnet HMAC-UDP (:2001 Fast Path) │
+│ • 100Hz Gyroscope Air-Mouse (Touch Clutch) │ ─────► │   │     ├─► sox -> BlackHole 2ch -> ASR  │
+│ • Four-Key Delete / Word / Line / Undo Bar │ :2001  │   └─────┴─► cgevent_key (CoreGraphics    │
+└────────────────────────────────────────────┘        │             Coalesced Keys, Mouse & Halo)│
+                                                      └──────────────────────────────────────────┘
 ```
-Phone Browser                          Mac
-┌──────────────────┐                  ┌──────────────────────────────┐
-│  Web page (HTTPS) │   HTTP POST     │  Node.js Server (:2000)      │
-│                  │ ─────────────→   │                              │
-│  [🎤 Tap to Talk] │  /key/start     │  vhid_key → Karabiner VHID  │
-│  [⏎ Submit]      │  /key/stop      │  → macOS treats as real key  │
-│  [✕ ESC]         │  /key/enter     │                              │
-│                  │  /key/escape    │                              │
-│  getUserMedia()  │  /audio (PCM)    │  sox → USB sound card output │
-│  ScriptProcessor │ ─────────────→   │  → loopback cable            │
-│                  │                  │  → USB sound card input      │
-│                  │                  │  → macOS treats as real mic  │
-└──────────────────┘                  └──────────────────────────────┘
-```
 
-### The Key Trick
-The Mac-side C helper (`vhid_key`) communicates with Karabiner's VirtualHIDDevice daemon via Unix socket to inject keypresses at the IOKit HID layer. macOS sees these as real hardware keyboard events.
+*(A zero-install Web/PWA client at `public/index.html` is also included for iOS Safari / desktop browsers.)*
 
-### The Audio Trick
-Some apps (like Typeless) reject virtual audio devices and only accept physical hardware microphones. To work around this, a cheap USB sound card with a 3.5mm loopback cable (output → input) creates a physical audio path. The phone's audio streams as raw PCM over HTTP, gets played to the USB card's output, travels through the cable, and re-enters as the card's microphone input — a legitimate hardware mic.
+---
 
-**Hardware loopback wiring:**
+## 🚀 Quick Start / 快速部署
 
-<p align="center">
-  <img src="assets/audio-loopback.png" width="500" alt="Audio loopback wiring diagram" />
-</p>
+### 1. macOS Prerequisites / Mac 端依赖
 
-**Note:** If your target app accepts virtual audio devices (like BlackHole), you don't need the USB sound card or loopback cable. Just change the audio output device in `server.js` to your virtual device name.
-
-## 📋 Requirements
-
-### Hardware
-- A Mac (tested on Mac mini, macOS Ventura+)
-- Any phone with a modern browser (iPhone, Android, etc. — tested with Safari and Chrome)
-- A USB external sound card with separate 3.5mm output and input jacks (~$5-10)
-- A 3.5mm male-to-male aux cable (~$2)
-
-> 💡 The USB sound card and aux cable are only needed if your target app rejects virtual audio devices (e.g. Typeless). See [The Audio Trick](#-the-audio-trick) for details.
-
-### Software (Mac)
-- [Node.js](https://nodejs.org/) (v18+)
-- [Karabiner-Elements](https://karabiner-elements.pqrs.org/) (for VirtualHID driver)
-  ```bash
-  brew install --cask karabiner-elements
-  ```
-  Enable the driver in System Settings → General → Login Items & Extensions → Driver Extensions
-- [sox](https://sox.sourceforge.net/) (audio playback)
-  ```bash
-  brew install sox
-  ```
-- [mkcert](https://github.com/FiloSottile/mkcert) (local HTTPS certificates — required for browser microphone access)
-  ```bash
-  brew install mkcert
-  mkcert -install
-  ```
-
-### Software (Phone)
-- Nothing. Just a browser.
-
-## 🚀 Setup
-
-### 1. Clone and install
 ```bash
-git clone https://github.com/schummiking/vibe-coding-magic-button.git
-cd vibe-coding-magic-button
-npm install
+brew install node sox switchaudio-osx blackhole-2ch
 ```
 
-### 2. Compile the key helper
+*(Install your preferred macOS voice input method such as ChatFly / Chatterfly or enable macOS Dictation with trigger key `Fn`.)*
+
+### 2. Configure & Start Mac Bridge / 配置并启动服务端
+
 ```bash
-cc -O2 -o vhid_key vhid_key.c
+git clone https://github.com/HectorSaint/vibe-voice-airmouse.git
+cd vibe-voice-airmouse
+
+mkdir -p ~/.config/vibe-voice-button
+cp config.example.json ~/.config/vibe-voice-button/config.json
+chmod 600 ~/.config/vibe-voice-button/config.json
+
+# Generate a 256-bit random token and edit ~/.config/vibe-voice-button/config.json
+openssl rand -hex 32
 ```
 
-### 3. Generate HTTPS certificates
+Compile the native macOS helpers, grant Accessibility permission once, and start the LaunchAgent + Tailscale Serve:
+
 ```bash
-mkdir -p certs
-mkcert -cert-file certs/cert.pem -key-file certs/key.pem localhost $(ipconfig getifaddr en0)
+./scripts/build.sh
+./scripts/grant-accessibility.sh   # Enable VibeVoiceBridge.app in System Settings -> Privacy & Security -> Accessibility
+./scripts/start.sh
+./scripts/status.sh
 ```
-To support VPN access (e.g. Tailscale, NordVPN Meshnet), add those IPs too:
+
+### 3. Build & Install Native Android App / 编译并安装原生安卓端
+
+Requires JDK 17+ and Android SDK (`compileSdk 35`):
+
 ```bash
-mkcert -cert-file certs/cert.pem -key-file certs/key.pem localhost 192.168.x.x 100.x.x.x
+cd android
+./gradlew testDebugUnitTest assembleRelease
+cd ..
+
+# One-step ADB install + zero-logcat hardware-Keystore pairing:
+./scripts/install-android.sh <device_serial_or_tailscale_ip:5555>
 ```
 
-### 4. Install CA certificate on your phone
-This is needed so the browser trusts the local HTTPS server (required for microphone access).
+---
 
-1. Copy the root CA to the public folder:
-   ```bash
-   cp "$(mkcert -CAROOT)/rootCA.pem" public/rootCA.pem
-   ```
-2. Start the server (see below), then on your phone open:
-   ```
-   https://<your-mac-ip>:2000/rootCA.pem
-   ```
-3. **iOS:** Install the profile in Settings → General → VPN & Device Management, then enable trust in Settings → General → About → Certificate Trust Settings
-4. **Android:** Install the certificate from your Downloads
+## 🧪 Running Tests / 运行测试
 
-### 5. Connect the hardware loopback (if needed)
-Only required if your target app rejects virtual audio devices.
-
-Plug the USB sound card into your Mac. Connect a 3.5mm aux cable from the card's **output** jack to its **input** jack.
-
-### 6. Configure your target app
-Select "USB Audio Device" (or your virtual audio device) as the microphone input in your target app.
-
-## 📱 Usage
-
-### Start the server
 ```bash
-sudo node server.js
-```
-Root is required for Karabiner VirtualHID socket access.
+# macOS server unit tests (delete actions, WS pointer fast-path, 0-loss audio pre-roll)
+node --test test/server-delete.test.js
 
-### Start the server from the project script
-Keep the real startup logic in the repo, not on the Desktop:
-```bash
-./Start\ Vibe\ Coding\ Magic\ Button.command
-```
-This script requests administrator permission, installs or updates a `launchd` service, and starts it under `system/com.vibecoding.vibe-coding-magic-button`. Logs are written to `vibe-button.log`.
-
-### Stop the launchd service
-```bash
-./Stop\ Vibe\ Coding\ Magic\ Button.command
-```
-This unloads the `launchd` service so it stops listening on port `2000`.
-
-### Optional Desktop shortcut
-If you want a Desktop launcher, make it a symlink to the project script so there is only one source of truth:
-```bash
-PROJECT_DIR="$(pwd)"
-ln -sf "$PROJECT_DIR/Start Vibe Coding Magic Button.command" \
-  "$HOME/Desktop/Start Vibe Coding Magic Button.command"
-```
-You can do the same for the stop script:
-```bash
-PROJECT_DIR="$(pwd)"
-ln -sf "$PROJECT_DIR/Stop Vibe Coding Magic Button.command" \
-  "$HOME/Desktop/Stop Vibe Coding Magic Button.command"
+# Android JVM unit tests (VolumeKeyController, PointerAcceleration, TailnetSmartDns, WS client)
+cd android && ./gradlew testDebugUnitTest
 ```
 
-### On your phone
-Open `https://<your-mac-ip>:2000` in any browser. Tap 🎙️ to enable the microphone, then tap the big button to start/stop.
+---
 
-### Add to Home Screen (iOS)
-In Safari, tap Share → Add to Home Screen for an app-like experience.
+## 🙏 Credits & License
 
-## ⚙️ Configuration
+Originally inspired by and forked from [schummiking/vibe-coding-magic-button](https://github.com/schummiking/vibe-coding-magic-button), substantially re-architected with non-root CoreGraphics injection, WebSocket 16kHz pre-roll streaming, security hardening, multi-granularity editing, native Android Jetpack Compose client, touchpad acceleration (inspired by KDE Connect), and 100Hz gyro air-mouse.
 
-### Change the trigger key
-Edit `vhid_key.c` — change `MOD` and `KEY` constants, then recompile with `cc -O2 -o vhid_key vhid_key.c`:
-```c
-// Default: Left Option/Alt
-const uint8_t MOD = 0x04;    // left_opt modifier bit
-const uint16_t KEY = 0xE2;   // Left Option HID usage
-```
-Common alternatives:
-| Key | MOD | KEY |
-|-----|-----|-----|
-| Left Option/Alt | 0x04 | 0xE2 |
-| Right Option/Alt | 0x40 | 0xE6 |
-| Left Control | 0x01 | 0xE0 |
-| Right Control | 0x10 | 0xE4 |
-| Left Command | 0x08 | 0xE3 |
-| F5 | 0x00 | 0x3E |
-| Escape | 0x00 | 0x29 |
-| Enter/Return | 0x00 | 0x28 |
-
-### Change the port
-Edit `server.js`:
-```javascript
-const PORT = 2000;
-```
-
-### Change the audio output device
-Edit `server.js` — change the sox output device name:
-```javascript
-'-', '-t', 'coreaudio', 'USB Audio Device'  // ← your device name here
-```
-Find your device name with: `system_profiler SPAudioDataType`
-
-## 📁 File Structure
-```
-vibe-coding-magic-button/
-├── server.js          # HTTPS server, audio pipeline, key control
-├── vhid_key.c         # C helper for Karabiner VirtualHID key injection
-├── vhid_key           # Compiled binary (not in repo, build locally)
-├── public/
-│   ├── index.html     # Phone web UI
-│   └── rootCA.pem     # mkcert CA cert for phone trust (not in repo)
-├── certs/
-│   ├── cert.pem       # HTTPS certificate (not in repo)
-│   └── key.pem        # HTTPS private key (not in repo)
-└── package.json
-```
-
-## ⚠️ Limitations
-
-- Requires the same network (Wi-Fi, Tailscale, or any VPN)
-- Phone browser asks for microphone permission on each page load (self-signed cert limitation)
-- Audio has slight latency (~200-400ms) due to HTTP chunked transfer
-- Server needs root privileges for VirtualHID access
-- macOS only (depends on Karabiner and CoreAudio)
-
-## 📄 License
-
-MIT
+Released under the [MIT License](LICENSE).

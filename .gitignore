@@ -2,8 +2,26 @@ node_modules/
 certs/
 public/rootCA.pem
 vhid_key
+cgevent_key
+VibeVoiceBridge.app/
 vibe-button.log
 com.*.vibe-coding-magic-button.plist
+config.json
+
+backups/
+.scratch/
+*.bak
+*.bak-*
+
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
 
 PLAN.md
 .DS_Store

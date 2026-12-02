@@ -1,5 +1,5 @@
 // vhid_key - Minimal VirtualHID key sender
-// Reads commands from stdin: "down\n" or "up\n"
+// Reads commands from stdin: tap, enter, escape, backspace [n], delete_word [n], delete_line, clear_all, undo, redo, ctrl_w, ctrl_u
 // Build: cc -O2 -o vhid_key vhid_key.c
 
 #include <stdio.h>
@@ -18,6 +18,22 @@
 #define REQ_POST_KB 7
 #define RESP_KB_READY 4
 #define KB_REPORT_SIZE 67
+
+// USB HID modifier bitmasks
+#define HID_MOD_LCTRL  0x01
+#define HID_MOD_LSHIFT 0x02
+#define HID_MOD_LALT   0x04
+#define HID_MOD_LGUI   0x08
+
+// USB HID key usages
+#define HID_KEY_A          0x04
+#define HID_KEY_U          0x18
+#define HID_KEY_W          0x1A
+#define HID_KEY_Z          0x1D
+#define HID_KEY_ENTER      0x28
+#define HID_KEY_ESCAPE     0x29
+#define HID_KEY_BACKSPACE  0x2A
+#define HID_KEY_DELETE_FWD 0x4C
 
 static int vhid_fd = -1;
 static struct sockaddr_un vhid_server;
@@ -43,6 +59,28 @@ static void send_report(uint8_t mods, uint16_t key) {
         rpt[4] = (key >> 8) & 0xFF;
     }
     vhid_send(REQ_POST_KB, rpt, sizeof(rpt));
+}
+
+static void tap_hid(uint8_t mods, uint16_t key, useconds_t hold_us) {
+    if (mods) {
+        send_report(mods, 0);
+        usleep(8000);
+    }
+    send_report(mods, key);
+    usleep(hold_us);
+    send_report(mods, 0);
+    if (mods) {
+        usleep(8000);
+        send_report(0, 0);
+    }
+}
+
+static int parse_clamped_count(const char *arg, int max_count) {
+    if (!arg || !*arg) return 1;
+    int n = atoi(arg);
+    if (n < 1) return 1;
+    if (n > max_count) return max_count;
+    return n;
 }
 
 static int init(void) {
@@ -95,32 +133,75 @@ int main(void) {
     if (getuid() != 0) { fprintf(stderr, "Need root\n"); return 1; }
     if (init() < 0) return 1;
 
-    // Left Option/Alt is represented by the modifier byte. Do not also put
-    // modifier usages in the key array; some low-level listeners reject that.
-    const uint8_t MOD = 0x04;
+    const uint8_t MOD = HID_MOD_LALT;
 
-    char line[64];
+    char line[96];
     while (fgets(line, sizeof(line), stdin)) {
-        if (strncmp(line, "tap", 3) == 0) {
-            // Simulate a full key press: down then up
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
+            line[--len] = '\0';
+        }
+        if (len == 0) continue;
+
+        if (strcmp(line, "tap") == 0) {
             send_report(MOD, 0);
-            usleep(150000); // 150ms hold
+            usleep(150000);
             send_report(0, 0);
             fprintf(stderr, "[vhid_key] Key TAP (down+up)\n");
             fflush(stderr);
-        } else if (strncmp(line, "enter", 5) == 0) {
-            // Enter/Return key: HID usage 0x28, no modifier
-            send_report(0, 0x28);
-            usleep(100000); // 100ms hold
-            send_report(0, 0);
+        } else if (strcmp(line, "enter") == 0) {
+            tap_hid(0, HID_KEY_ENTER, 60000);
             fprintf(stderr, "[vhid_key] ENTER\n");
             fflush(stderr);
-        } else if (strncmp(line, "escape", 6) == 0) {
-            // Escape key: HID usage 0x29, no modifier
-            send_report(0, 0x29);
-            usleep(100000); // 100ms hold
-            send_report(0, 0);
+        } else if (strcmp(line, "escape") == 0) {
+            tap_hid(0, HID_KEY_ESCAPE, 60000);
             fprintf(stderr, "[vhid_key] ESCAPE\n");
+            fflush(stderr);
+        } else if (strncmp(line, "backspace", 9) == 0 && (line[9] == '\0' || line[9] == ' ')) {
+            int count = parse_clamped_count(line[9] == ' ' ? line + 10 : NULL, 25);
+            for (int i = 0; i < count; i++) {
+                tap_hid(0, HID_KEY_BACKSPACE, 14000);
+                if (i + 1 < count) usleep(8000);
+            }
+            fprintf(stderr, "[vhid_key] BACKSPACE x%d\n", count);
+            fflush(stderr);
+        } else if (strcmp(line, "forward_delete") == 0) {
+            tap_hid(0, HID_KEY_DELETE_FWD, 16000);
+            fprintf(stderr, "[vhid_key] FORWARD_DELETE\n");
+            fflush(stderr);
+        } else if (strncmp(line, "delete_word", 11) == 0 && (line[11] == '\0' || line[11] == ' ')) {
+            int count = parse_clamped_count(line[11] == ' ' ? line + 12 : NULL, 10);
+            for (int i = 0; i < count; i++) {
+                tap_hid(HID_MOD_LALT, HID_KEY_BACKSPACE, 18000);
+                if (i + 1 < count) usleep(12000);
+            }
+            fprintf(stderr, "[vhid_key] DELETE_WORD x%d\n", count);
+            fflush(stderr);
+        } else if (strcmp(line, "delete_line") == 0) {
+            tap_hid(HID_MOD_LGUI, HID_KEY_BACKSPACE, 18000);
+            fprintf(stderr, "[vhid_key] DELETE_LINE\n");
+            fflush(stderr);
+        } else if (strcmp(line, "clear_all") == 0) {
+            tap_hid(HID_MOD_LGUI, HID_KEY_A, 18000);
+            usleep(26000);
+            tap_hid(0, HID_KEY_BACKSPACE, 18000);
+            fprintf(stderr, "[vhid_key] CLEAR_ALL\n");
+            fflush(stderr);
+        } else if (strcmp(line, "undo") == 0) {
+            tap_hid(HID_MOD_LGUI, HID_KEY_Z, 18000);
+            fprintf(stderr, "[vhid_key] UNDO\n");
+            fflush(stderr);
+        } else if (strcmp(line, "redo") == 0) {
+            tap_hid(HID_MOD_LGUI | HID_MOD_LSHIFT, HID_KEY_Z, 18000);
+            fprintf(stderr, "[vhid_key] REDO\n");
+            fflush(stderr);
+        } else if (strcmp(line, "ctrl_w") == 0) {
+            tap_hid(HID_MOD_LCTRL, HID_KEY_W, 18000);
+            fprintf(stderr, "[vhid_key] CTRL_W\n");
+            fflush(stderr);
+        } else if (strcmp(line, "ctrl_u") == 0) {
+            tap_hid(HID_MOD_LCTRL, HID_KEY_U, 18000);
+            fprintf(stderr, "[vhid_key] CTRL_U\n");
             fflush(stderr);
         }
     }
